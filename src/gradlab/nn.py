@@ -212,6 +212,56 @@ class LayerNorm(Module):
         return f"LayerNorm({self.gamma.shape[1]})"
 
 
+class GRUCell(Module):
+    """One step of a gated recurrent unit, built only from existing ops.
+
+    z = sigmoid(x Wz + h Uz + bz)       how much to update
+    r = sigmoid(x Wr + h Ur + br)       how much of the past to use
+    n = tanh(x Wn + (r * h) Un + bn)    the candidate new state
+    h' = (1 - z) * n + z * h
+    No new derivative code was needed: autograd handles it.
+    """
+
+    def __init__(self, n_in: int, n_hidden: int, rng: np.random.Generator | None = None) -> None:
+        rng = rng or np.random.default_rng()
+        self.n_hidden = n_hidden
+        self.x_z, self.x_r, self.x_n = (Linear(n_in, n_hidden, init="xavier", rng=rng) for _ in range(3))
+        self.h_z, self.h_r, self.h_n = (Linear(n_hidden, n_hidden, bias=False, init="xavier", rng=rng) for _ in range(3))
+
+    def forward(self, x: Tensor, h: Tensor | None = None) -> Tensor:  # type: ignore[override]
+        if h is None:
+            h = Tensor(np.zeros((x.shape[0], self.n_hidden)))
+        z = (self.x_z(x) + self.h_z(h)).sigmoid()
+        r = (self.x_r(x) + self.h_r(h)).sigmoid()
+        n = (self.x_n(x) + self.h_n(r * h)).tanh()
+        return (1.0 - z) * n + z * h
+
+    def __call__(self, x: Tensor, h: Tensor | None = None) -> Tensor:  # type: ignore[override]
+        return self.forward(x, h)
+
+    def __repr__(self) -> str:
+        return f"GRUCell({self.x_z.weight.shape[0]}, {self.n_hidden})"
+
+
+class GRU(Module):
+    """Run a GRUCell over a sequence (N, T, F) and return every hidden state (N, T, H)."""
+
+    def __init__(self, n_in: int, n_hidden: int, rng: np.random.Generator | None = None) -> None:
+        self.cell = GRUCell(n_in, n_hidden, rng=rng)
+
+    def forward(self, x: Tensor) -> Tensor:
+        from .tensor import concat
+
+        h, outs = None, []
+        for t in range(x.shape[1]):
+            h = self.cell(x[:, t, :], h)
+            outs.append(h.reshape(h.shape[0], 1, h.shape[1]))
+        return concat(outs, axis=1)
+
+    def __repr__(self) -> str:
+        return f"GRU({self.cell.x_z.weight.shape[0]}, {self.cell.n_hidden})"
+
+
 class Sequential(Module):
     def __init__(self, *layers: Module) -> None:
         self.layers = list(layers)

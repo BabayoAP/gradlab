@@ -91,6 +91,11 @@ which is smooth, and the check passes.
   with existing operations, so it needed no new derivative code.
 - **Dropout:** randomly zeroes units while training so the network can't lean
   on any one of them.
+- **GRU:** a layer with memory for sequences. At each step it mixes the new
+  input with what it remembered, using two gates (numbers between 0 and 1)
+  that decide how much to update and how much of the past to use. It is
+  written only with operations gradlab already had, so backpropagating through
+  20 time steps needed no new derivative code at all.
 
 ## 6. Losses (`losses.py`)
 

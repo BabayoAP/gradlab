@@ -14,6 +14,7 @@ a training loop, enough to train real models:
 | `examples/spirals.py` | 3-class spirals, a problem a linear model can't solve | 98.3% test accuracy, 4,547 parameters |
 | `examples/digits.py` | 8x8 handwritten digits (UCI, 1,797 images), MLP | 97.6% test accuracy on 449 held-out images |
 | `examples/digits_cnn.py` | the same digits with two convolution layers | 98.0% test accuracy, 4 seconds on a laptop CPU |
+| `examples/sequence_forecast.py` | a GRU forecasting a noisy repeating signal, checked against two simple baselines | test RMSE 0.173 vs 0.277 for "same as last step" (noise floor 0.15) |
 | `examples/custom_cost.py` | a controller trained only from a cost you write: reach a goal, avoid an obstacle, save effort, through a 20-step rollout | median miss 0.11, obstacle never entered |
 
 ## Why it exists
@@ -32,11 +33,12 @@ supply the gradient.
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e '.[dev]'
-pytest -q                           # 67 tests, about 2 seconds
+pytest -q                           # 69 tests, about 4 seconds
 python examples/spirals.py --plot   # needs matplotlib; writes examples/out/spirals.png
 python examples/custom_cost.py
 pip install scikit-learn && python examples/digits.py   # sklearn only loads the bundled dataset
 python examples/digits_cnn.py
+python examples/sequence_forecast.py
 ```
 
 ## Use it
@@ -65,7 +67,7 @@ print(w.grad)
 | Module | Contents |
 |---|---|
 | `tensor.py` | `Tensor` with reverse-mode autodiff and NumPy broadcasting: `+ - * / **`, `@`, `sum`, `mean`, `max`, `exp`, `log`, `relu`, `tanh`, `sigmoid`, `softplus`, `abs`, `reshape`, `.T`, indexing (including fancy indexing), `concat`, stable `logsumexp` and `softmax`, `conv2d` (im2col) and `max_pool2d`, `no_grad()`. Iterative backward pass, so 5,000-step graphs don't hit Python's recursion limit. |
-| `nn.py` | `Module`, `Parameter`, `Linear` (He or Xavier init), `Conv2d`, `MaxPool2d`, `Flatten`, `LayerNorm`, `ReLU`, `Tanh`, `Sigmoid`, `Dropout`, `Sequential`, `mlp()`, save and load weights |
+| `nn.py` | `Module`, `Parameter`, `Linear` (He or Xavier init), `Conv2d`, `MaxPool2d`, `Flatten`, `LayerNorm`, `GRUCell` and `GRU`, `ReLU`, `Tanh`, `Sigmoid`, `Dropout`, `Sequential`, `mlp()`, save and load weights |
 | `losses.py` | MSE, MAE, Huber, softmax cross-entropy, stable binary cross-entropy with logits, L2 penalty |
 | `optim.py` | SGD (momentum, Nesterov, weight decay), RMSprop, Adam and AdamW, cosine schedule with warmup |
 | `train.py` | `fit()` with mini-batches, validation, gradient clipping, early stopping that restores the best weights |
@@ -85,11 +87,14 @@ print(w.grad)
   strided view, so a whole layer is one matrix multiply. Its forward pass is
   tested against a plain loop implementation and its gradient against finite
   differences.
-- Matmul is 2-D only. Recurrent layers are not built yet.
+- The GRU is written only with existing operations (matmul, sigmoid, tanh,
+  multiply), so it needed no new derivative code; its gradient through several
+  time steps is still checked against finite differences.
+- Matmul is 2-D only.
 
 ## Next steps
 
-- An RNN or GRU cell, trained on a character-level text task
+- A character-level text model with the GRU
 - Batch normalisation and a residual block
 - A tiny GPU-free speed pass: fuse `Linear + ReLU`, cache transposes
 - Port `custom_cost.py`-style goals into SimView as a teaching mode
