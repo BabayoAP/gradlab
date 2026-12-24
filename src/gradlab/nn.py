@@ -6,7 +6,7 @@ from typing import Iterator
 
 import numpy as np
 
-from .tensor import Tensor
+from .tensor import Tensor, conv2d, max_pool2d
 
 
 class Parameter(Tensor):
@@ -155,6 +155,61 @@ class Dropout(Module):
 
     def __repr__(self) -> str:
         return f"Dropout({self.p})"
+
+
+class Conv2d(Module):
+    """2-D convolution over (N, C, H, W) inputs, He-initialised."""
+
+    def __init__(self, in_channels: int, out_channels: int, kernel_size: int, stride: int = 1, padding: int = 0, rng: np.random.Generator | None = None) -> None:
+        rng = rng or np.random.default_rng()
+        fan_in = in_channels * kernel_size * kernel_size
+        self.weight = Parameter(rng.normal(0.0, np.sqrt(2.0 / fan_in), size=(out_channels, in_channels, kernel_size, kernel_size)))
+        self.bias = Parameter(np.zeros(out_channels))
+        self.stride, self.padding = stride, padding
+
+    def forward(self, x: Tensor) -> Tensor:
+        return conv2d(x, self.weight, self.bias, stride=self.stride, padding=self.padding)
+
+    def __repr__(self) -> str:
+        f, c, k, _ = self.weight.shape
+        return f"Conv2d({c}, {f}, kernel_size={k}, stride={self.stride}, padding={self.padding})"
+
+
+class MaxPool2d(Module):
+    def __init__(self, kernel: int = 2, stride: int | None = None) -> None:
+        self.kernel, self.stride = kernel, stride
+
+    def forward(self, x: Tensor) -> Tensor:
+        return max_pool2d(x, self.kernel, self.stride)
+
+    def __repr__(self) -> str:
+        return f"MaxPool2d({self.kernel})"
+
+
+class Flatten(Module):
+    def forward(self, x: Tensor) -> Tensor:
+        return x.reshape(x.shape[0], -1)
+
+    def __repr__(self) -> str:
+        return "Flatten()"
+
+
+class LayerNorm(Module):
+    """Normalise each row to zero mean and unit variance, then scale and shift."""
+
+    def __init__(self, dim: int, eps: float = 1e-5) -> None:
+        self.gamma = Parameter(np.ones((1, dim)))
+        self.beta = Parameter(np.zeros((1, dim)))
+        self.eps = eps
+
+    def forward(self, x: Tensor) -> Tensor:
+        mu = x.mean(axis=-1, keepdims=True)
+        centered = x - mu
+        var = (centered**2).mean(axis=-1, keepdims=True)
+        return centered * (var + self.eps) ** -0.5 * self.gamma + self.beta
+
+    def __repr__(self) -> str:
+        return f"LayerNorm({self.gamma.shape[1]})"
 
 
 class Sequential(Module):

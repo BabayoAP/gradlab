@@ -2,7 +2,7 @@
 
 from . import data, losses, nn, optim
 from .gradcheck import gradcheck
-from .tensor import Tensor, concat, logsumexp, no_grad, softmax, tensor
+from .tensor import Tensor, concat, conv2d, logsumexp, max_pool2d, no_grad, softmax, tensor
 from .train import accuracy, fit
 
 __all__ = [
@@ -12,6 +12,8 @@ __all__ = [
     "softmax",
     "logsumexp",
     "concat",
+    "conv2d",
+    "max_pool2d",
     "gradcheck",
     "fit",
     "accuracy",
@@ -20,4 +22,4 @@ __all__ = [
     "losses",
     "data",
 ]
-__version__ = "0.1.0"
+__version__ = "0.2.0"

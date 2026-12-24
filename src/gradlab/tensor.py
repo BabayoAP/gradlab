@@ -385,3 +385,71 @@ def concat(tensors: Sequence[Tensor], axis: int = 0) -> Tensor:
 
     out._backward = _backward
     return out
+
+
+# ---------------------------------------------------------------- convolution
+def _windows(x: np.ndarray, kh: int, kw: int, stride: int) -> np.ndarray:
+    """View of every (kh, kw) window: shape (N, C, H_out, W_out, kh, kw). No copy."""
+    n, c, h, w = x.shape
+    ho, wo = (h - kh) // stride + 1, (w - kw) // stride + 1
+    sn, sc, sh, sw = x.strides
+    return np.lib.stride_tricks.as_strided(
+        x, shape=(n, c, ho, wo, kh, kw), strides=(sn, sc, sh * stride, sw * stride, sh, sw), writeable=False
+    )
+
+
+def conv2d(x: Tensor, weight: Tensor, bias: Tensor | None = None, stride: int = 1, padding: int = 0) -> Tensor:
+    """2-D convolution (cross-correlation, like PyTorch) via im2col.
+
+    x: (N, C, H, W). weight: (F, C, kh, kw). bias: (F,). Returns (N, F, H_out, W_out).
+    Every window is unrolled into a row so the whole layer is one matrix multiply.
+    """
+    f, c, kh, kw = weight.shape
+    xp = np.pad(x.data, ((0, 0), (0, 0), (padding, padding), (padding, padding))) if padding else x.data
+    win = _windows(xp, kh, kw, stride)
+    n, _, ho, wo, _, _ = win.shape
+    cols = win.transpose(0, 2, 3, 1, 4, 5).reshape(n * ho * wo, c * kh * kw)
+    wmat = weight.data.reshape(f, -1)
+    out_data = (cols @ wmat.T).reshape(n, ho, wo, f).transpose(0, 3, 1, 2)
+    parents = (x, weight) if bias is None else (x, weight, bias)
+    if bias is not None:
+        out_data = out_data + bias.data.reshape(1, f, 1, 1)
+    needs = _grad_enabled and any(p.requires_grad for p in parents)
+    out = Tensor(out_data, requires_grad=needs, _parents=parents if needs else (), _op="conv2d")
+
+    def _backward() -> None:
+        d = out.grad.transpose(0, 2, 3, 1).reshape(-1, f)  # (N*Ho*Wo, F)
+        weight._accumulate((d.T @ cols).reshape(weight.shape))
+        if bias is not None:
+            bias._accumulate(d.sum(axis=0))
+        if x.requires_grad:
+            dcols = (d @ wmat).reshape(n, ho, wo, c, kh, kw)
+            dxp = np.zeros_like(xp)
+            for i in range(kh):  # scatter each kernel offset back to the pixels it read
+                for j in range(kw):
+                    dxp[:, :, i : i + stride * ho : stride, j : j + stride * wo : stride] += dcols[:, :, :, :, i, j].transpose(0, 3, 1, 2)
+            x._accumulate(dxp[:, :, padding : padding + x.shape[2], padding : padding + x.shape[3]] if padding else dxp)
+
+    out._backward = _backward
+    return out
+
+
+def max_pool2d(x: Tensor, kernel: int = 2, stride: int | None = None) -> Tensor:
+    """Max over each (kernel, kernel) window. The gradient goes to the max pixel."""
+    stride = stride or kernel
+    win = _windows(x.data, kernel, kernel, stride)
+    n, c, ho, wo, _, _ = win.shape
+    flat = win.reshape(n, c, ho, wo, kernel * kernel)
+    arg = flat.argmax(axis=-1)
+    out = x._make(np.take_along_axis(flat, arg[..., None], axis=-1)[..., 0], (x,), "maxpool")
+
+    def _backward() -> None:
+        dx = np.zeros_like(x.data)
+        for k in range(kernel * kernel):
+            i, j = divmod(k, kernel)
+            hit = (arg == k) * out.grad
+            dx[:, :, i : i + stride * ho : stride, j : j + stride * wo : stride] += hit
+        x._accumulate(dx)
+
+    out._backward = _backward
+    return out
