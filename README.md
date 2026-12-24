@@ -1,7 +1,7 @@
 # gradlab
 
 Automatic differentiation and neural networks written from scratch in NumPy:
-no PyTorch, no TensorFlow, about 900 lines of library code you can read in an
+no PyTorch, no TensorFlow, about 1,100 lines of library code (docstrings included) you can read in an
 afternoon. New to the ideas? Start with [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)
 and [notebooks/tour.ipynb](notebooks/tour.ipynb).
 
