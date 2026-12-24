@@ -1,8 +1,9 @@
 # gradlab
 
 Automatic differentiation and neural networks written from scratch in NumPy:
-no PyTorch, no TensorFlow, about 700 lines of library code you can read in an
-afternoon.
+no PyTorch, no TensorFlow, about 1,100 lines of library code (docstrings included) you can read in an
+afternoon. New to the ideas? Start with [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)
+and [notebooks/tour.ipynb](notebooks/tour.ipynb).
 
 You write any function out of `Tensor` operations, call `.backward()`, and every
 input gets its exact gradient. On top of that sit layers, losses, optimizers and
@@ -11,7 +12,8 @@ a training loop, enough to train real models:
 | Example | What it shows | Result (seeded, CPU, seconds) |
 |---|---|---|
 | `examples/spirals.py` | 3-class spirals, a problem a linear model can't solve | 98.3% test accuracy, 4,547 parameters |
-| `examples/digits.py` | 8x8 handwritten digits (UCI, 1,797 images) | 97.6% test accuracy on 449 held-out images |
+| `examples/digits.py` | 8x8 handwritten digits (UCI, 1,797 images), MLP | 97.6% test accuracy on 449 held-out images |
+| `examples/digits_cnn.py` | the same digits with two convolution layers | 98.0% test accuracy, 4 seconds on a laptop CPU |
 | `examples/custom_cost.py` | a controller trained only from a cost you write: reach a goal, avoid an obstacle, save effort, through a 20-step rollout | median miss 0.11, obstacle never entered |
 
 ## Why it exists
@@ -30,10 +32,11 @@ supply the gradient.
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e '.[dev]'
-pytest -q                           # 57 tests, about 2 seconds
+pytest -q                           # 67 tests, about 2 seconds
 python examples/spirals.py --plot   # needs matplotlib; writes examples/out/spirals.png
 python examples/custom_cost.py
 pip install scikit-learn && python examples/digits.py   # sklearn only loads the bundled dataset
+python examples/digits_cnn.py
 ```
 
 ## Use it
@@ -61,10 +64,10 @@ print(w.grad)
 
 | Module | Contents |
 |---|---|
-| `tensor.py` | `Tensor` with reverse-mode autodiff and NumPy broadcasting: `+ - * / **`, `@`, `sum`, `mean`, `max`, `exp`, `log`, `relu`, `tanh`, `sigmoid`, `softplus`, `abs`, `reshape`, `.T`, indexing (including fancy indexing), `concat`, stable `logsumexp` and `softmax`, `no_grad()`. Iterative backward pass, so 5,000-step graphs don't hit Python's recursion limit. |
-| `nn.py` | `Module`, `Parameter`, `Linear` (He or Xavier init), `ReLU`, `Tanh`, `Sigmoid`, `Dropout`, `Sequential`, `mlp()`, save and load weights |
+| `tensor.py` | `Tensor` with reverse-mode autodiff and NumPy broadcasting: `+ - * / **`, `@`, `sum`, `mean`, `max`, `exp`, `log`, `relu`, `tanh`, `sigmoid`, `softplus`, `abs`, `reshape`, `.T`, indexing (including fancy indexing), `concat`, stable `logsumexp` and `softmax`, `conv2d` (im2col) and `max_pool2d`, `no_grad()`. Iterative backward pass, so 5,000-step graphs don't hit Python's recursion limit. |
+| `nn.py` | `Module`, `Parameter`, `Linear` (He or Xavier init), `Conv2d`, `MaxPool2d`, `Flatten`, `LayerNorm`, `ReLU`, `Tanh`, `Sigmoid`, `Dropout`, `Sequential`, `mlp()`, save and load weights |
 | `losses.py` | MSE, MAE, Huber, softmax cross-entropy, stable binary cross-entropy with logits, L2 penalty |
-| `optim.py` | SGD (momentum, Nesterov, weight decay), Adam and AdamW, cosine schedule with warmup |
+| `optim.py` | SGD (momentum, Nesterov, weight decay), RMSprop, Adam and AdamW, cosine schedule with warmup |
 | `train.py` | `fit()` with mini-batches, validation, gradient clipping, early stopping that restores the best weights |
 | `gradcheck.py` | compare analytic gradients against central finite differences |
 | `data.py` | spirals, moons, a noisy curve, train/test split, standardizer, batching |
@@ -78,11 +81,15 @@ print(w.grad)
 - Binary cross-entropy is written as `softplus(z) - z*y` so its gradient is
   exactly `sigmoid(z) - y`, including at `z = 0`, where a `max(z, 0)` form
   gives the wrong answer. The gradient check caught this.
-- Matmul is 2-D only. Convolution and recurrent layers are not built yet.
+- Convolution unrolls each patch into a row (im2col) using a zero-copy
+  strided view, so a whole layer is one matrix multiply. Its forward pass is
+  tested against a plain loop implementation and its gradient against finite
+  differences.
+- Matmul is 2-D only. Recurrent layers are not built yet.
 
 ## Next steps
 
-- Conv2d and pooling, then a small CNN on the digits
 - An RNN or GRU cell, trained on a character-level text task
+- Batch normalisation and a residual block
 - A tiny GPU-free speed pass: fuse `Linear + ReLU`, cache transposes
 - Port `custom_cost.py`-style goals into SimView as a teaching mode

@@ -76,6 +76,23 @@ class Adam(Optimizer):
                 p.data -= self.lr * self.weight_decay * p.data
 
 
+class RMSprop(Optimizer):
+    """Divide each step by a running average of recent gradient sizes."""
+
+    def __init__(self, params: list[Parameter], lr: float = 1e-3, alpha: float = 0.99, eps: float = 1e-8) -> None:
+        super().__init__(params, lr)
+        self.alpha, self.eps = alpha, eps
+        self._s = [np.zeros_like(p.data) for p in self.params]
+
+    def step(self) -> None:
+        for p, s in zip(self.params, self._s):
+            if p.grad is None:
+                continue
+            s *= self.alpha
+            s += (1.0 - self.alpha) * p.grad * p.grad
+            p.data -= self.lr * p.grad / (np.sqrt(s) + self.eps)
+
+
 class CosineSchedule:
     """Linear warmup then cosine decay to ``min_lr``; call ``step()`` once per update."""
 
