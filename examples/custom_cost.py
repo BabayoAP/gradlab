@@ -5,8 +5,7 @@ network chooses an acceleration at every step, and the cost says what "good"
 means (end near the goal, stay out of a no-go circle, don't waste effort).
 gradlab differentiates the whole 20-step rollout end to end.
 
-This is the same idea as a SimView goal: the scenario is yours, the cost is
-yours, and the library only supplies the gradient.
+The scenario and the cost are yours; the library only supplies the gradient.
 
     python examples/custom_cost.py
 """

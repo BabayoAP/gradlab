@@ -3,6 +3,7 @@ name = "gradlab"
 version = "0.3.0"
 description = "Automatic differentiation and neural networks from scratch in NumPy"
 readme = "README.md"
+license = { text = "MIT" }
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24"]
 

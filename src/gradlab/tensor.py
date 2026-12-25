@@ -14,8 +14,6 @@ from typing import Callable, Iterable, Sequence
 
 import numpy as np
 
-ArrayLike = "Tensor | np.ndarray | float | int | Sequence"
-
 _grad_enabled = True
 
 
@@ -40,12 +38,6 @@ def _unbroadcast(grad: np.ndarray, shape: tuple[int, ...]) -> np.ndarray:
         if size == 1 and grad.shape[axis] != 1:
             grad = grad.sum(axis=axis, keepdims=True)
     return grad
-
-
-def _as_array(x: object) -> np.ndarray:
-    if isinstance(x, Tensor):
-        return x.data
-    return np.asarray(x, dtype=np.float64)
 
 
 class Tensor:
@@ -105,8 +97,7 @@ class Tensor:
         return x if isinstance(x, Tensor) else Tensor(x)
 
     def _make(self, data: np.ndarray, parents: Sequence["Tensor"], op: str) -> "Tensor":
-        needs = _grad_enabled and any(p.requires_grad for p in parents)
-        return Tensor(data, requires_grad=needs, _parents=parents if needs else (), _op=op)
+        return _result(data, parents, op)
 
     def _accumulate(self, g: np.ndarray) -> None:
         if not self.requires_grad:
@@ -353,6 +344,12 @@ class Tensor:
                 node._backward()
 
 
+def _result(data: np.ndarray, parents: Sequence[Tensor], op: str) -> Tensor:
+    """The output of an op: it tracks gradients only if some input does."""
+    needs = _grad_enabled and any(p.requires_grad for p in parents)
+    return Tensor(data, requires_grad=needs, _parents=parents if needs else (), _op=op)
+
+
 def tensor(data: object, requires_grad: bool = False) -> Tensor:
     return Tensor(data, requires_grad=requires_grad)
 
@@ -373,8 +370,7 @@ def softmax(x: Tensor, axis: int = -1) -> Tensor:
 def concat(tensors: Sequence[Tensor], axis: int = 0) -> Tensor:
     tensors = [Tensor._wrap(t) for t in tensors]
     data = np.concatenate([t.data for t in tensors], axis=axis)
-    needs = _grad_enabled and any(t.requires_grad for t in tensors)
-    out = Tensor(data, requires_grad=needs, _parents=tensors if needs else (), _op="concat")
+    out = _result(data, tensors, "concat")
     bounds = np.cumsum([0] + [t.shape[axis] for t in tensors])
 
     def _backward() -> None:
@@ -414,8 +410,7 @@ def conv2d(x: Tensor, weight: Tensor, bias: Tensor | None = None, stride: int = 
     parents = (x, weight) if bias is None else (x, weight, bias)
     if bias is not None:
         out_data = out_data + bias.data.reshape(1, f, 1, 1)
-    needs = _grad_enabled and any(p.requires_grad for p in parents)
-    out = Tensor(out_data, requires_grad=needs, _parents=parents if needs else (), _op="conv2d")
+    out = _result(out_data, parents, "conv2d")
 
     def _backward() -> None:
         d = out.grad.transpose(0, 2, 3, 1).reshape(-1, f)  # (N*Ho*Wo, F)

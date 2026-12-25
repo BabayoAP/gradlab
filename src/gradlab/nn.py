@@ -6,7 +6,7 @@ from typing import Iterator
 
 import numpy as np
 
-from .tensor import Tensor, conv2d, max_pool2d
+from .tensor import Tensor, concat, conv2d, max_pool2d
 
 
 class Parameter(Tensor):
@@ -79,10 +79,10 @@ class Module:
         with np.load(path) as f:
             self.load_state_dict({k: f[k] for k in f.files})
 
-    def __call__(self, x: Tensor) -> Tensor:
-        return self.forward(x)
+    def __call__(self, *args: Tensor | None) -> Tensor:
+        return self.forward(*args)
 
-    def forward(self, x: Tensor) -> Tensor:  # pragma: no cover - abstract
+    def forward(self, *args: Tensor | None) -> Tensor:  # pragma: no cover - abstract
         raise NotImplementedError
 
 
@@ -228,16 +228,13 @@ class GRUCell(Module):
         self.x_z, self.x_r, self.x_n = (Linear(n_in, n_hidden, init="xavier", rng=rng) for _ in range(3))
         self.h_z, self.h_r, self.h_n = (Linear(n_hidden, n_hidden, bias=False, init="xavier", rng=rng) for _ in range(3))
 
-    def forward(self, x: Tensor, h: Tensor | None = None) -> Tensor:  # type: ignore[override]
+    def forward(self, x: Tensor, h: Tensor | None = None) -> Tensor:
         if h is None:
             h = Tensor(np.zeros((x.shape[0], self.n_hidden)))
         z = (self.x_z(x) + self.h_z(h)).sigmoid()
         r = (self.x_r(x) + self.h_r(h)).sigmoid()
         n = (self.x_n(x) + self.h_n(r * h)).tanh()
         return (1.0 - z) * n + z * h
-
-    def __call__(self, x: Tensor, h: Tensor | None = None) -> Tensor:  # type: ignore[override]
-        return self.forward(x, h)
 
     def __repr__(self) -> str:
         return f"GRUCell({self.x_z.weight.shape[0]}, {self.n_hidden})"
@@ -250,8 +247,6 @@ class GRU(Module):
         self.cell = GRUCell(n_in, n_hidden, rng=rng)
 
     def forward(self, x: Tensor) -> Tensor:
-        from .tensor import concat
-
         h, outs = None, []
         for t in range(x.shape[1]):
             h = self.cell(x[:, t, :], h)
@@ -272,7 +267,7 @@ class Sequential(Module):
         return x
 
     def __repr__(self) -> str:
-        inner = ",\n  ".join(repr(l) for l in self.layers)
+        inner = ",\n  ".join(repr(layer) for layer in self.layers)
         return f"Sequential(\n  {inner}\n)"
 
 
