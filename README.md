@@ -1,13 +1,14 @@
 # gradlab
 
-A tiny deep learning library I wrote from scratch in NumPy, to understand what
-PyTorch is actually doing when it trains a network.
+A tiny deep learning library built from scratch in NumPy, with no PyTorch or
+TensorFlow underneath.
 
-Every framework has the same magic step: you compute a loss, call
-`.backward()`, and somehow every weight knows which way to move. I wanted to
-see that step with nothing hidden, so gradlab does it in about 1,100 lines of
-plain Python. It's small enough to read in an afternoon, and it still trains
-real models.
+I built it with AI tools to assist, as a project to understand the fundamentals
+of machine learning and how frameworks like PyTorch actually work. Every
+framework has the same magic step: you compute a loss, call `.backward()`, and
+somehow every weight knows which way to move. gradlab does that step with
+nothing hidden, in about 1,100 lines of plain Python. It's small enough to read
+in an afternoon, and it still trains real models.
 
 If the ideas are new to you, start with [the guide](docs/HOW_IT_WORKS.md) or
 the [notebook tour](notebooks/tour.ipynb), which runs everything step by step.
@@ -20,11 +21,11 @@ the [notebook tour](notebooks/tour.ipynb), which runs everything step by step.
 | `digits.py` | Read 8x8 handwritten digits with a plain network | 97.6% on 449 digits it never saw |
 | `digits_cnn.py` | Same digits with a small convolutional network | 98.0%, in about 4 seconds on a laptop |
 | `sequence_forecast.py` | Predict the next value of a noisy repeating signal with a GRU | error 0.173, vs 0.277 for "same as last time" |
-| `custom_cost.py` | Teach a moving dot to reach a goal and dodge an obstacle, using only a score I wrote | lands a median 0.11 from the goal, never hits the obstacle |
+| `custom_cost.py` | Teach a moving dot to reach a goal and dodge an obstacle, using only a scoring function | lands a median 0.11 from the goal, never hits the obstacle |
 
-The last one is my favorite. There's no dataset at all. I wrote a function that
+The last one is my favorite. There's no dataset at all. A single function
 scores a whole 20-step trip (how close it ended up, whether it touched the
-obstacle, how much effort it used), and gradlab worked out how to improve the
+obstacle, how much effort it used), and gradlab works out how to improve the
 network from that score alone.
 
 ## Try it
@@ -74,7 +75,7 @@ print(w.grad)
 - **`train.py`:** a training loop with validation, gradient clipping and early stopping.
 - **`gradcheck.py`:** checks every gradient against a brute-force numerical estimate.
 
-## Things I learned building it
+## What building it taught me
 
 - **Test every gradient.** Every operation's gradient is compared against a
   numerical estimate in the tests. That caught a real bug: the textbook way of
