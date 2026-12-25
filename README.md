@@ -19,9 +19,9 @@ the [notebook tour](notebooks/tour.ipynb), which runs everything step by step.
 |---|---|---|
 | `spirals.py` | Sort points from three tangled spirals, which a straight-line model can't do | 98.3% correct on test points |
 | `digits.py` | Read 8x8 handwritten digits with a plain network | 97.6% on 449 digits it never saw |
-| `digits_cnn.py` | Same digits with a small convolutional network | 98.0%, in about 4 seconds on a laptop |
+| `digits_cnn.py` | Same digits with a small convolutional network | 98.0%, in a few seconds on a CPU |
 | `sequence_forecast.py` | Predict the next value of a noisy repeating signal with a GRU | error 0.173, vs 0.277 for "same as last time" |
-| `custom_cost.py` | Teach a moving dot to reach a goal and dodge an obstacle, using only a scoring function | lands a median 0.11 from the goal, never hits the obstacle |
+| `custom_cost.py` | Teach a moving dot to reach a goal and dodge an obstacle, using only a scoring function | lands a median 0.11 from the goal and avoids the obstacle from the starting area it trained on |
 
 The last one is my favorite. There's no dataset at all. A single function
 scores a whole 20-step trip (how close it ended up, whether it touched the
