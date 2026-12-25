@@ -1,8 +1,8 @@
 # How gradlab works
 
-This is a walk through the ideas behind the code, written for someone who
-knows some calculus and Python but has never looked inside a deep learning
-framework. Each section points at the file that does it.
+I wrote this for anyone who knows a bit of calculus and Python but has never
+looked inside a deep learning framework. It's the explanation I wish I'd had
+when I started. Each section points at the file where that idea lives.
 
 ## 1. Training is "go downhill"
 
@@ -16,10 +16,10 @@ Training repeats three steps:
    respect to each weight.
 3. Nudge every weight a little in that direction (the optimizer's job).
 
-Step 2 is the hard part. A small network has thousands of weights and the
-loss depends on all of them through many layers. Working the derivatives out
-by hand for each new model would take forever. **Automatic differentiation**
-does it for any function you can write.
+Step 2 is the hard part. Even a small network has thousands of weights, and
+the loss depends on all of them through layer after layer. Doing those
+derivatives by hand for every new model would take forever. **Automatic
+differentiation** does it for you, for any function you can write.
 
 ## 2. Every operation knows its own derivative (`tensor.py`)
 
@@ -69,9 +69,9 @@ a tiny ε, rerun the function, and see how much the output moved:
 
     f'(x) ≈ (f(x + ε) − f(x − ε)) / 2ε
 
-This is too slow for training (one extra run per weight), but perfect for
-tests. Every operation in gradlab is checked this way in `tests/`. It caught
-a real bug: binary cross-entropy written the textbook way, with `max(z, 0)`,
+It's way too slow for training (one extra run per weight), but it's perfect
+for tests. Every operation in gradlab gets checked this way, and it caught a
+real bug for me: binary cross-entropy written the textbook way, with `max(z, 0)`,
 has the wrong gradient at exactly z = 0. It's now written with `softplus`,
 which is smooth, and the check passes.
 

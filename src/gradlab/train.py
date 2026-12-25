@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Callable
+from typing import Callable, Protocol
 
 import numpy as np
 
@@ -13,6 +13,10 @@ from .optim import Optimizer
 from .tensor import Tensor, no_grad
 
 LossFn = Callable[[Tensor, np.ndarray], Tensor]
+
+
+class Schedule(Protocol):
+    def step(self) -> None: ...
 
 
 @dataclass
@@ -57,7 +61,7 @@ def fit(
     batch_size: int = 64,
     val: tuple[np.ndarray, np.ndarray] | None = None,
     metric: Callable[[Module, np.ndarray, np.ndarray], float] | None = None,
-    schedule: object | None = None,
+    schedule: Schedule | None = None,
     clip_norm: float | None = None,
     patience: int | None = None,
     seed: int = 0,
@@ -80,7 +84,7 @@ def fit(
             if clip_norm is not None:
                 clip_grad_norm(opt.params, clip_norm)
             if schedule is not None:
-                schedule.step()  # type: ignore[attr-defined]
+                schedule.step()
             opt.step()
             total += loss.item() * len(xb)
             count += len(xb)
