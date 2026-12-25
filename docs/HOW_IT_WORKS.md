@@ -1,8 +1,8 @@
 # How gradlab works
 
-I wrote this for anyone who knows a bit of calculus and Python but has never
-looked inside a deep learning framework. It's the explanation I wish I'd had
-when I started. Each section points at the file where that idea lives.
+This guide is for anyone who knows a bit of calculus and Python but has never
+looked inside a deep learning framework. Each section points at the file where
+that idea lives.
 
 ## 1. Training is "go downhill"
 
@@ -71,7 +71,7 @@ a tiny ε, rerun the function, and see how much the output moved:
 
 It's way too slow for training (one extra run per weight), but it's perfect
 for tests. Every operation in gradlab gets checked this way, and it caught a
-real bug for me: binary cross-entropy written the textbook way, with `max(z, 0)`,
+real bug: binary cross-entropy written the textbook way, with `max(z, 0)`,
 has the wrong gradient at exactly z = 0. It's now written with `softplus`,
 which is smooth, and the check passes.
 
