@@ -23,7 +23,7 @@ the [notebook tour](notebooks/tour.ipynb), which runs everything step by step.
 | `sequence_forecast.py` | Predict the next value of a noisy repeating signal with a GRU | error 0.173, vs 0.277 for "same as last time" |
 | `custom_cost.py` | Teach a moving dot to reach a goal and dodge an obstacle, using only a scoring function | lands a median 0.11 from the goal and avoids the obstacle from the starting area it trained on |
 
-The last one is my favorite. There's no dataset at all. A single function
+The last one has no dataset at all. A single function
 scores a whole 20-step trip (how close it ended up, whether it touched the
 obstacle, how much effort it used), and gradlab works out how to improve the
 network from that score alone.
@@ -75,7 +75,7 @@ print(w.grad)
 - **`train.py`:** a training loop with validation, gradient clipping and early stopping.
 - **`gradcheck.py`:** checks every gradient against a brute-force numerical estimate.
 
-## What building it taught me
+## What the build turned up
 
 - **Test every gradient.** Every operation's gradient is compared against a
   numerical estimate in the tests. That caught a real bug: the textbook way of
